@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# Env files (keep .env.example)
+.env
+.env.local
+.env*.local
+!.env.example
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+
+# Misc
+.DS_Store
+*.tsbuildinfo
+*.log
+
+# Local PDF, PPT, PRD, and hackathon planning docs (kept off git)
+project-docs/
+*.pdf
+*.ppt
+*.pptx
+
+# Generated promo/brag videos & HyperFrames artifacts (kept off git)
+brag-output/
+brag-output-*/
+.hyperframes/
+*.mp4
+*.webm
