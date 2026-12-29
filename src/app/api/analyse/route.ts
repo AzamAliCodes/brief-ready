@@ -32,10 +32,15 @@ export async function POST(request: Request): Promise<NextResponse> {
     return apiError(400, "INVALID_INPUT", firstIssue);
   }
 
+  const startedAt = Date.now();
   try {
     const rawOutput = await generateAnalysis(parsed.data.text);
     const verified = applyRules(parsed.data.text, rawOutput);
-    return NextResponse.json(verified, { status: 200 });
+    const elapsedMs = Date.now() - startedAt;
+    return NextResponse.json(verified, {
+      status: 200,
+      headers: { "Server-Timing": `analyse;dur=${elapsedMs}` },
+    });
   } catch (err) {
     if (err instanceof ModelTimeoutError) {
       return apiError(504, "TIMEOUT", err.message);

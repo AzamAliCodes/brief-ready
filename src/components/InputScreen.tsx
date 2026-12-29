@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ClientTimeoutError, fetchWithTimeout } from "@/lib/api-client";
 import type { AnalyseResponseType } from "@/lib/schema";
 import { playSound } from "@/lib/sound";
 import { AppHeader } from "./AppHeader";
@@ -22,7 +23,7 @@ export function InputScreen() {
     announce("Analysing project request…");
 
     try {
-      const res = await fetch("/api/analyse", {
+      const res = await fetchWithTimeout("/api/analyse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: draftRequest }),
@@ -57,8 +58,11 @@ export function InputScreen() {
       );
       playSound("success");
       router.push("/review");
-    } catch {
-      const msg = "Network error. Check your connection and try again.";
+    } catch (err) {
+      const msg =
+        err instanceof ClientTimeoutError
+          ? err.message
+          : "Network error. Check your connection and try again.";
       setError(msg);
       playSound("error");
       announce(`Error: ${msg}`);

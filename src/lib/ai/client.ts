@@ -15,6 +15,7 @@ import {
 } from "./prompts";
 
 export const TOTAL_TIMEOUT_MS = 30_000;
+const PRIMARY_MODEL_TIMEOUT_MS = 12_000;
 const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
@@ -105,56 +106,72 @@ const defaultGenerate: RawGenerateFn = async ({
   responseJsonSchema,
   signal,
 }) => {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = process.env.GEMINI_API_KEY?.trim().replace(/^["']|["']$/g, "");
   if (!apiKey) {
     throw new ModelOutputError(
       "GEMINI_API_KEY is not configured on the server."
     );
   }
-  const primaryModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  const primaryModel =
+    process.env.GEMINI_MODEL?.trim().replace(/^["']|["']$/g, "") ||
+    DEFAULT_MODEL;
   const ai = getGenAIClient(apiKey);
 
-  const abortPromise = new Promise<never>((_, reject) => {
-    if (signal.aborted) {
-      reject(new ModelTimeoutError());
-      return;
-    }
-    signal.addEventListener("abort", () => reject(new ModelTimeoutError()), {
-      once: true,
+  const invokeModel = (model: string, modelSignal: AbortSignal) => {
+    const abortPromise = new Promise<never>((_, reject) => {
+      if (modelSignal.aborted) {
+        reject(new ModelTimeoutError());
+        return;
+      }
+      modelSignal.addEventListener("abort", () => reject(new ModelTimeoutError()), {
+        once: true,
+      });
     });
-  });
 
-  const invokeModel = (model: string) =>
-    ai.models.generateContent({
-      model,
-      contents: userPrompt,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.1,
-        responseMimeType: "application/json",
-        responseJsonSchema,
-        abortSignal: signal,
-      },
-    });
+    return Promise.race([
+      ai.models.generateContent({
+        model,
+        contents: userPrompt,
+        config: {
+          systemInstruction: systemPrompt,
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          responseJsonSchema,
+          abortSignal: modelSignal,
+        },
+      }),
+      abortPromise,
+    ]);
+  };
 
   let response;
+  const canFallback = primaryModel !== FALLBACK_MODEL;
+  const primaryController = new AbortController();
+  const forwardAbort = () => primaryController.abort();
+  signal.addEventListener("abort", forwardAbort, { once: true });
+  const primaryTimer = canFallback
+    ? setTimeout(() => primaryController.abort(), PRIMARY_MODEL_TIMEOUT_MS)
+    : null;
+
   try {
-    response = await Promise.race([invokeModel(primaryModel), abortPromise]);
+    response = await invokeModel(primaryModel, primaryController.signal);
   } catch (err) {
-    if (err instanceof ModelTimeoutError || signal.aborted) throw err;
+    if (signal.aborted) throw new ModelTimeoutError();
     const status = (err as { status?: number })?.status;
-    // Fallback once on transient unavailability (503) or retired model (404)
-    if (
-      (status === 503 || status === 404) &&
-      primaryModel !== FALLBACK_MODEL
-    ) {
+    const primaryTimedOut =
+      primaryController.signal.aborted || err instanceof ModelTimeoutError;
+
+    // Fallback once on slow/hanging primary model, transient unavailability (503), or retired model (404)
+    if (canFallback && (primaryTimedOut || status === 503 || status === 404)) {
       console.warn(
-        `[BriefReady] Primary Gemini model returned ${status}; retrying with ${FALLBACK_MODEL}.`
+        `[BriefReady] Primary Gemini model ${primaryTimedOut ? "timed out" : `returned ${status}`}; retrying with ${FALLBACK_MODEL}.`
       );
-      response = await Promise.race([invokeModel(FALLBACK_MODEL), abortPromise]);
+      response = await invokeModel(FALLBACK_MODEL, signal);
+    } else if (err instanceof ModelTimeoutError) {
+      throw err;
     } else if (status === 401 || status === 403) {
       throw new ModelOutputError(
-        "Gemini rejected the configured API key. Check GEMINI_API_KEY in .env.local."
+        "Gemini rejected the configured API key. Check GEMINI_API_KEY in server environment variables."
       );
     } else if (status === 429) {
       throw new ModelOutputError(
@@ -167,6 +184,9 @@ const defaultGenerate: RawGenerateFn = async ({
     } else {
       throw err;
     }
+  } finally {
+    if (primaryTimer) clearTimeout(primaryTimer);
+    signal.removeEventListener("abort", forwardAbort);
   }
 
   if (!response.text) {

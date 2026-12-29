@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useProject } from "@/components/ProjectProvider";
 import { ReplyPanel } from "@/components/ReplyPanel";
+import { ClientTimeoutError, fetchWithTimeout } from "@/lib/api-client";
 import type { ReplyResponseType } from "@/lib/schema";
 import { playSound } from "@/lib/sound";
 
@@ -25,7 +26,7 @@ export default function ReviewReplyPage() {
     announce("Merging client reply…");
 
     try {
-      const res = await fetch("/api/reply", {
+      const res = await fetchWithTimeout("/api/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project: state.project, reply: replyText }),
@@ -59,8 +60,11 @@ export default function ReviewReplyPage() {
       );
       playSound("success");
       return true;
-    } catch {
-      const msg = "Network error while merging reply. Please try again.";
+    } catch (err) {
+      const msg =
+        err instanceof ClientTimeoutError
+          ? err.message
+          : "Network error while merging reply. Please try again.";
       setError(msg);
       playSound("error");
       announce(`Error: ${msg}`);

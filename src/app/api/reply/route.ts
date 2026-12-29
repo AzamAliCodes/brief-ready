@@ -32,6 +32,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return apiError(400, "INVALID_INPUT", firstIssue);
   }
 
+  const startedAt = Date.now();
   try {
     const rawUpdates = await generateReplyUpdates(
       parsed.data.project,
@@ -42,7 +43,11 @@ export async function POST(request: Request): Promise<NextResponse> {
       parsed.data.reply,
       rawUpdates
     );
-    return NextResponse.json(merged, { status: 200 });
+    const elapsedMs = Date.now() - startedAt;
+    return NextResponse.json(merged, {
+      status: 200,
+      headers: { "Server-Timing": `reply;dur=${elapsedMs}` },
+    });
   } catch (err) {
     if (err instanceof ModelTimeoutError) {
       return apiError(504, "TIMEOUT", err.message);
