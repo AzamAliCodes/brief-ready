@@ -1,0 +1,89 @@
+"use client";
+
+import { useState } from "react";
+import { useProject } from "@/components/ProjectProvider";
+import { ReplyPanel } from "@/components/ReplyPanel";
+import type { ReplyResponseType } from "@/lib/schema";
+import { playSound } from "@/lib/sound";
+
+export default function ReviewReplyPage() {
+  const { state, dispatch, announce } = useProject();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<{
+    reply: string;
+    changeCount: number;
+  } | null>(null);
+
+  if (!state.project) return null;
+
+  async function handleReply(replyText: string): Promise<boolean> {
+    if (!state.project) return false;
+    setIsLoading(true);
+    setError(null);
+    setLastResult(null);
+    announce("Merging client reply…");
+
+    try {
+      const res = await fetch("/api/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project: state.project, reply: replyText }),
+      });
+      const json: unknown = await res.json();
+
+      if (!res.ok) {
+        const errMsg =
+          (json as { error?: { message?: string } })?.error?.message ??
+          "Could not process the client reply.";
+        setError(errMsg);
+        playSound("error");
+        announce(`Error: ${errMsg}`);
+        return false;
+      }
+
+      const data = json as ReplyResponseType;
+      dispatch({
+        type: "APPLY_REPLY_RESULT",
+        reply: replyText,
+        points: data.points,
+        questions: data.questions,
+        changes: data.changes,
+      });
+      setLastResult({
+        reply: replyText,
+        changeCount: data.changes.length,
+      });
+      announce(
+        `Client reply merged with ${data.changes.length} updated or added point(s).`
+      );
+      playSound("success");
+      return true;
+    } catch {
+      const msg = "Network error while merging reply. Please try again.";
+      setError(msg);
+      playSound("error");
+      announce(`Error: ${msg}`);
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  return (
+    <ReplyPanel
+      changes={state.pendingChanges}
+      lastResult={lastResult}
+      isLoading={isLoading}
+      error={error}
+      onSubmitReply={handleReply}
+      onAcceptChange={(pointId) => dispatch({ type: "ACCEPT_CHANGE", pointId })}
+      onRejectChange={(pointId) => dispatch({ type: "REJECT_CHANGE", pointId })}
+      onDismissChanges={() => {
+        dispatch({ type: "DISMISS_CHANGES" });
+        setLastResult(null);
+      }}
+      onSelectPoint={(id) => dispatch({ type: "SELECT_POINT", pointId: id })}
+    />
+  );
+}
