@@ -4,39 +4,107 @@ import { locateAll } from "./verify";
 export interface VagueTermEntry {
   term: string;
   category: CategoryType;
+  lang: "en" | "hinglish";
 }
 
 /**
- * PRD Section 10 vague-term mapping.
- * Ordered longest-first so multi-word phrases (e.g. "user friendly", "similar to")
- * match before shorter overlapping words.
+ * Curated English, Hinglish, and Devanagari vague-term mapping.
+ * Sorted longest-first so multi-word phrases (e.g. "jitna jaldi ho sake",
+ * "simple sa", "user friendly") always win over shorter overlapping tokens.
  */
-export const VAGUE_TERMS: readonly VagueTermEntry[] = [
-  { term: "user friendly", category: "definition_of_done" },
-  { term: "user-friendly", category: "definition_of_done" },
-  { term: "professional", category: "design" },
-  { term: "similar to", category: "features" },
-  { term: "attractive", category: "design" },
-  { term: "responsive", category: "definition_of_done" },
-  { term: "scalable", category: "definition_of_done" },
-  { term: "quickly", category: "deadline" },
-  { term: "modern", category: "design" },
-  { term: "simple", category: "design" },
-  { term: "secure", category: "definition_of_done" },
-  { term: "a few", category: "features" },
-  { term: "clean", category: "design" },
-  { term: "basic", category: "features" },
-  { term: "nice", category: "design" },
-  { term: "soon", category: "deadline" },
-  { term: "asap", category: "deadline" },
-  { term: "fast", category: "definition_of_done" },
-  { term: "some", category: "features" },
-  { term: "etc", category: "features" },
+const RAW_VAGUE_TERMS: readonly VagueTermEntry[] = [
+  // English — PRD Section 10 baseline
+  { term: "user friendly", category: "definition_of_done", lang: "en" },
+  { term: "user-friendly", category: "definition_of_done", lang: "en" },
+  { term: "professional", category: "design", lang: "en" },
+  { term: "similar to", category: "features", lang: "en" },
+  { term: "attractive", category: "design", lang: "en" },
+  { term: "responsive", category: "definition_of_done", lang: "en" },
+  { term: "scalable", category: "definition_of_done", lang: "en" },
+  { term: "quickly", category: "deadline", lang: "en" },
+  { term: "modern", category: "design", lang: "en" },
+  { term: "simple", category: "design", lang: "en" },
+  { term: "secure", category: "definition_of_done", lang: "en" },
+  { term: "a few", category: "features", lang: "en" },
+  { term: "clean", category: "design", lang: "en" },
+  { term: "basic", category: "features", lang: "en" },
+  { term: "nice", category: "design", lang: "en" },
+  { term: "soon", category: "deadline", lang: "en" },
+  { term: "asap", category: "deadline", lang: "en" },
+  { term: "fast", category: "definition_of_done", lang: "en" },
+  { term: "some", category: "features", lang: "en" },
+  { term: "etc", category: "features", lang: "en" },
+
+  // Hinglish & Devanagari — high-signal informal scoping phrases
+  { term: "jitna jaldi ho sake", category: "deadline", lang: "hinglish" },
+  { term: "jitna jaldi", category: "deadline", lang: "hinglish" },
+  { term: "thoda jaldi", category: "deadline", lang: "hinglish" },
+  { term: "jaldi se", category: "deadline", lang: "hinglish" },
+  { term: "fatafat", category: "deadline", lang: "hinglish" },
+  { term: "jaldi", category: "deadline", lang: "hinglish" },
+  { term: "baad mein", category: "deadline", lang: "hinglish" },
+  { term: "baad me", category: "deadline", lang: "hinglish" },
+  { term: "aaram se", category: "deadline", lang: "hinglish" },
+  { term: "is week", category: "deadline", lang: "hinglish" },
+  { term: "agle week", category: "deadline", lang: "hinglish" },
+  { term: "जल्दी", category: "deadline", lang: "hinglish" },
+
+  { term: "reasonable price", category: "budget", lang: "hinglish" },
+  { term: "kam budget", category: "budget", lang: "hinglish" },
+  { term: "low budget", category: "budget", lang: "hinglish" },
+  { term: "best price", category: "budget", lang: "hinglish" },
+  { term: "sasta sa", category: "budget", lang: "hinglish" },
+  { term: "sasta", category: "budget", lang: "hinglish" },
+  { term: "approximately", category: "budget", lang: "hinglish" },
+  { term: "approx", category: "budget", lang: "hinglish" },
+  { term: "around", category: "budget", lang: "hinglish" },
+  { term: "lagbhag", category: "budget", lang: "hinglish" },
+  { term: "सस्ता", category: "budget", lang: "hinglish" },
+
+  { term: "modern type", category: "design", lang: "hinglish" },
+  { term: "simple sa", category: "design", lang: "hinglish" },
+  { term: "clean sa", category: "design", lang: "hinglish" },
+  { term: "accha dikhe", category: "design", lang: "hinglish" },
+  { term: "achha dikhe", category: "design", lang: "hinglish" },
+  { term: "acha dikhe", category: "design", lang: "hinglish" },
+  { term: "badhiya dikhe", category: "design", lang: "hinglish" },
+  { term: "cool sa", category: "design", lang: "hinglish" },
+  { term: "sundar sa", category: "design", lang: "hinglish" },
+  { term: "minimal look", category: "design", lang: "hinglish" },
+  { term: "trendy", category: "design", lang: "hinglish" },
+  { term: "classy", category: "design", lang: "hinglish" },
+  { term: "सिंपल", category: "design", lang: "hinglish" },
+
+  { term: "normal features", category: "features", lang: "hinglish" },
+  { term: "wagera wagera", category: "features", lang: "hinglish" },
+  { term: "aage dekh lenge", category: "features", lang: "hinglish" },
+  { term: "baaki sab", category: "features", lang: "hinglish" },
+  { term: "thoda bahut", category: "features", lang: "hinglish" },
+  { term: "basic sa", category: "features", lang: "hinglish" },
+  { term: "etc etc", category: "features", lang: "hinglish" },
+  { term: "wagerah", category: "features", lang: "hinglish" },
+  { term: "wagera", category: "features", lang: "hinglish" },
+  { term: "vagerah", category: "features", lang: "hinglish" },
+  { term: "vagera", category: "features", lang: "hinglish" },
+  { term: "वगैरह", category: "features", lang: "hinglish" },
+
+  { term: "smooth chale", category: "definition_of_done", lang: "hinglish" },
+  { term: "fast chale", category: "definition_of_done", lang: "hinglish" },
+  { term: "accha chale", category: "definition_of_done", lang: "hinglish" },
+  { term: "acha chale", category: "definition_of_done", lang: "hinglish" },
+  { term: "bina bug", category: "definition_of_done", lang: "hinglish" },
+  { term: "fast ho", category: "definition_of_done", lang: "hinglish" },
+  { term: "no bugs", category: "definition_of_done", lang: "hinglish" },
 ];
+
+export const VAGUE_TERMS: readonly VagueTermEntry[] = [...RAW_VAGUE_TERMS].sort(
+  (a, b) => b.term.length - a.term.length
+);
 
 export interface FoundVagueTerm {
   term: string;
   category: CategoryType;
+  lang: "en" | "hinglish";
   quote: string;
   start: number;
   end: number;
@@ -57,6 +125,7 @@ export function findVagueTerms(text: string): FoundVagueTerm[] {
       results.push({
         term: entry.term,
         category: entry.category,
+        lang: entry.lang,
         quote: text.slice(m.start, m.end),
         start: m.start,
         end: m.end,

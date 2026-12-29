@@ -123,7 +123,10 @@ export function hasUnsupportedNumberOrDate(
 }
 
 const NEGATION_RE =
-  /(?:^|[^\p{L}\p{N}])(no\s+need\s+(?:for|to)|do\s+not|does\s+not|did\s+not|will\s+not|can\s+not|don't|doesn't|didn't|won't|can't|cannot|without|never|avoid|exclude|excluding|not|no)(?=$|[^\p{L}\p{N}])/giu;
+  /(?:^|[^\p{L}\p{N}\p{M}])(no\s+need\s+(?:for|to)|do\s+not|does\s+not|did\s+not|will\s+not|can\s+not|don't|doesn't|didn't|won't|can't|cannot|without|never|avoid|exclude|excluding|nahi\s+chahiye|nhi\s+chahiye|nahi\s+hona|nhi\s+hona|zaroorat\s+nahi|zarurat\s+nahi|need\s+nahi|need\s+nhi|mat\s+dalna|mat\s+rakhna|mat\s+lagana|mat\s+banana|mat\s+add|bina|nahi|nhi|mat|not|no|नहीं\s+चाहिए|जरूरत\s+नहीं|नहीं|बिना|मत)(?=$|[^\p{L}\p{N}\p{M}])/giu;
+
+const TRAILING_NEGATION_RE =
+  /(?:^|[^\p{L}\p{N}\p{M}])(nahi\s+chahiye|nhi\s+chahiye|nahi\s+hona|nhi\s+hona|ki\s+zaroorat\s+nahi|ki\s+zarurat\s+nahi|zaroorat\s+nahi|zarurat\s+nahi|ki\s+need\s+nahi|ki\s+need\s+nhi|need\s+nahi|need\s+nhi|mat\s+dalna|mat\s+rakhna|mat\s+lagana|mat\s+banana|mat\s+add|not\s+needed|not\s+required|नहीं\s+चाहिए|जरूरत\s+नहीं)(?=$|[^\p{L}\p{N}\p{M}])/giu;
 
 export function statementHasNegation(statement: string): boolean {
   const s = normalise(statement).out;
@@ -163,7 +166,7 @@ export function findPrecedingNegation(
   const clauseAbsoluteStart = quoteStart - windowLength + clauseOffset;
 
   // Limit to the 5 words right before the quote
-  const words = [...clauseWindow.matchAll(/[\p{L}\p{N}'’]+/gu)];
+  const words = [...clauseWindow.matchAll(/[\p{L}\p{N}\p{M}'’]+/gu)];
   const recentStart =
     words.length > 5 ? (words[words.length - 5]?.index ?? 0) : 0;
   const checkSlice = clauseWindow.slice(recentStart);
@@ -182,6 +185,49 @@ export function findPrecedingNegation(
 
   const negStart = clauseAbsoluteStart + recentStart + lastMatch.index;
   const negEnd = negStart + lastMatch.word.length;
+  return { start: negStart, end: negEnd };
+}
+
+/**
+ * Rule 3 (Hinglish & post-clause negation): Checks up to 5 words immediately
+ * after a quote within the same clause (stops at commas and sentence breaks)
+ * for trailing negations like "login nahi chahiye" or "payment mat dalna".
+ */
+export function findTrailingNegation(
+  source: string,
+  quoteEnd: number
+): LocatedSpan | null {
+  if (quoteEnd >= source.length) return null;
+
+  const rawWindow = source.slice(quoteEnd, Math.min(source.length, quoteEnd + 45));
+
+  // Stop at sentence/clause boundaries including comma so negation never bleeds backwards
+  let boundaryIdx = rawWindow.length;
+  for (const sep of [".", "!", "?", ";", "\n", ","]) {
+    const idx = rawWindow.indexOf(sep);
+    if (idx >= 0 && idx < boundaryIdx) boundaryIdx = idx;
+  }
+
+  const clauseWindow = rawWindow.slice(0, boundaryIdx);
+  if (!clauseWindow.trim()) return null;
+
+  // Limit to the first 5 words right after the quote
+  const words = [...clauseWindow.matchAll(/[\p{L}\p{N}\p{M}'’]+/gu)];
+  const recentEnd =
+    words.length > 5
+      ? (words[4]?.index ?? clauseWindow.length) + (words[4]?.[0].length ?? 0)
+      : clauseWindow.length;
+  const checkSlice = clauseWindow.slice(0, recentEnd);
+  const checkNormalised = checkSlice.replace(/[‘’ʼ]/g, "'");
+
+  TRAILING_NEGATION_RE.lastIndex = 0;
+  const m = TRAILING_NEGATION_RE.exec(checkNormalised);
+  if (!m || !m[1] || m.index === undefined) return null;
+
+  const word = m[1];
+  const wordIdx = m[0].indexOf(word);
+  const negStart = quoteEnd + m.index + wordIdx;
+  const negEnd = negStart + word.length;
   return { start: negStart, end: negEnd };
 }
 
@@ -204,8 +250,8 @@ export function enforceQuoteSafety(params: {
   statement: string;
   hasVagueTerm: (statement: string) => boolean;
 }): SafePointCheck {
-  let { status, start } = params;
-  const { sourceText, end, statement, hasVagueTerm } = params;
+  let { status, start, end } = params;
+  const { sourceText, statement, hasVagueTerm } = params;
   let quote = sourceText.slice(start, end);
 
   // Rule 2: confirmed statement with number or date absent from quote becomes unclear
@@ -213,15 +259,22 @@ export function enforceQuoteSafety(params: {
     status = "unclear";
   }
 
-  // Rule 3: negation immediately before quote OR inside quote missing from statement -> unclear
+  // Rule 3: negation before quote, right after quote (Hinglish), OR inside quote missing from statement -> unclear
   if (!statementHasNegation(statement)) {
-    const neg = findPrecedingNegation(sourceText, start);
-    if (neg) {
+    const prevNeg = findPrecedingNegation(sourceText, start);
+    if (prevNeg) {
       status = "unclear";
-      start = neg.start;
+      start = prevNeg.start;
       quote = sourceText.slice(start, end);
-    } else if (statementHasNegation(quote)) {
-      status = "unclear";
+    } else {
+      const nextNeg = findTrailingNegation(sourceText, end);
+      if (nextNeg) {
+        status = "unclear";
+        end = nextNeg.end;
+        quote = sourceText.slice(start, end);
+      } else if (statementHasNegation(quote)) {
+        status = "unclear";
+      }
     }
   }
 
