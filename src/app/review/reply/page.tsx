@@ -1,11 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useProject } from "@/components/ProjectProvider";
 import { ReplyPanel } from "@/components/ReplyPanel";
 import { ClientTimeoutError, fetchWithTimeout } from "@/lib/api-client";
+import { CLARIFY_IMPORT_PREFIX, decodeReplyImportHash } from "@/lib/clarify";
 import type { ReplyResponseType } from "@/lib/schema";
 import { playSound } from "@/lib/sound";
+
+function subscribeHash(cb: () => void): () => void {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+}
+
+function getHashSnapshot(): string {
+  return window.location.hash;
+}
+
+function getServerHashSnapshot(): string {
+  return "";
+}
 
 export default function ReviewReplyPage() {
   const { state, dispatch, announce } = useProject();
@@ -15,6 +29,13 @@ export default function ReviewReplyPage() {
     reply: string;
     changeCount: number;
   } | null>(null);
+
+  const rawHash = useSyncExternalStore(
+    subscribeHash,
+    getHashSnapshot,
+    getServerHashSnapshot
+  );
+  const importedReplyText = decodeReplyImportHash(rawHash);
 
   if (!state.project) return null;
 
@@ -55,6 +76,13 @@ export default function ReviewReplyPage() {
         reply: replyText,
         changeCount: data.changes.length,
       });
+      if (window.location.hash.startsWith(CLARIFY_IMPORT_PREFIX)) {
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search
+        );
+      }
       announce(
         `Client reply merged with ${data.changes.length} updated or added point(s).`
       );
@@ -78,6 +106,7 @@ export default function ReviewReplyPage() {
     <ReplyPanel
       changes={state.pendingChanges}
       lastResult={lastResult}
+      importedReplyText={importedReplyText}
       isLoading={isLoading}
       error={error}
       onSubmitReply={handleReply}

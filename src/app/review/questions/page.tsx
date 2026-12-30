@@ -2,14 +2,16 @@
 
 import { QuestionList } from "@/components/QuestionList";
 import { useProject } from "@/components/ProjectProvider";
+import { buildClarifyUrl } from "@/lib/clarify";
 
 export default function ReviewQuestionsPage() {
   const { state, dispatch, announce } = useProject();
   if (!state.project) return null;
+  const project = state.project;
 
   return (
     <QuestionList
-      questions={state.project.questions}
+      questions={project.questions}
       onAdd={(text, priority, reason) =>
         dispatch({ type: "ADD_QUESTION", text, priority, reason })
       }
@@ -19,6 +21,7 @@ export default function ReviewQuestionsPage() {
       onDelete={(id) => dispatch({ type: "DELETE_QUESTION", id })}
       onSelectPoint={(id) => dispatch({ type: "SELECT_POINT", pointId: id })}
       onCopyAnnounce={announce}
+      getShareUrl={() => buildClarifyUrl(project, window.location.origin)}
     />
   );
 }
