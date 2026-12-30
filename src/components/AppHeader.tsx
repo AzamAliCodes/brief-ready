@@ -7,8 +7,10 @@ import {
   Copy,
   Download,
   FileSearch,
+  FolderKanban,
   MessageSquareReply,
   MessageSquareText,
+  Printer,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -18,6 +20,7 @@ import { useEffect, useState } from "react";
 import { formatAll } from "@/lib/export";
 import { playSound } from "@/lib/sound";
 import { useProject } from "./ProjectProvider";
+import { ProjectsDrawer } from "./ProjectsDrawer";
 
 interface AppHeaderProps {
   mode?: "input" | "review";
@@ -61,12 +64,14 @@ const HOW_IT_WORKS_STEPS = [
  */
 export function AppHeader({ mode = "input" }: AppHeaderProps) {
   const router = useRouter();
-  const { state, announce, clearAndReset } = useProject();
+  const { state, workspace, announce, clearAndReset } = useProject();
   const [copied, setCopied] = useState(false);
   const [confirmStartOver, setConfirmStartOver] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
+  const [showProjects, setShowProjects] = useState(false);
 
   const showReviewActions = mode === "review" && Boolean(state.project);
+  const projectCount = workspace.entries.length;
 
   useEffect(() => {
     if (!showHowItWorks) return;
@@ -142,6 +147,22 @@ export function AppHeader({ mode = "input" }: AppHeaderProps) {
 
           {/* Right: Actions */}
           <div className="flex shrink-0 items-center gap-1.5">
+            {projectCount > 0 && (
+              <button
+                type="button"
+                data-sound="open"
+                onClick={() => setShowProjects(true)}
+                aria-label={`Saved projects (${projectCount})`}
+                title="Saved projects"
+                className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-3"
+              >
+                <FolderKanban className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                <span className="hidden sm:inline">Projects</span>
+                <span className="text-[10.5px] tabular-nums text-ink-muted">
+                  {projectCount}
+                </span>
+              </button>
+            )}
             {showReviewActions ? (
               <>
                 <button
@@ -173,6 +194,16 @@ export function AppHeader({ mode = "input" }: AppHeaderProps) {
                   <Download className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
                   <span className="hidden sm:inline">Download .md</span>
                 </button>
+
+                <Link
+                  href="/review/print"
+                  aria-label="Print or save PDF"
+                  title="Print / Save PDF"
+                  className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-3"
+                >
+                  <Printer className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+                  <span className="hidden sm:inline">PDF</span>
+                </Link>
 
                 <button
                   type="button"
@@ -304,6 +335,11 @@ export function AppHeader({ mode = "input" }: AppHeaderProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ProjectsDrawer
+        open={showProjects}
+        onClose={() => setShowProjects(false)}
+      />
     </>
   );
 }

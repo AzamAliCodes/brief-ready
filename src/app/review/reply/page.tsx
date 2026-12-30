@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useProject } from "@/components/ProjectProvider";
+import { ReplyHistory } from "@/components/ReplyHistory";
 import { ReplyPanel } from "@/components/ReplyPanel";
 import { ClientTimeoutError, fetchWithTimeout } from "@/lib/api-client";
 import { CLARIFY_IMPORT_PREFIX, decodeReplyImportHash } from "@/lib/clarify";
@@ -22,7 +23,8 @@ function getServerHashSnapshot(): string {
 }
 
 export default function ReviewReplyPage() {
-  const { state, dispatch, announce } = useProject();
+  const { state, dispatch, announce, activeSnapshots, restoreSnapshot } =
+    useProject();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<{
@@ -103,20 +105,26 @@ export default function ReviewReplyPage() {
   }
 
   return (
-    <ReplyPanel
-      changes={state.pendingChanges}
-      lastResult={lastResult}
-      importedReplyText={importedReplyText}
-      isLoading={isLoading}
-      error={error}
-      onSubmitReply={handleReply}
-      onAcceptChange={(pointId) => dispatch({ type: "ACCEPT_CHANGE", pointId })}
-      onRejectChange={(pointId) => dispatch({ type: "REJECT_CHANGE", pointId })}
-      onDismissChanges={() => {
-        dispatch({ type: "DISMISS_CHANGES" });
-        setLastResult(null);
-      }}
-      onSelectPoint={(id) => dispatch({ type: "SELECT_POINT", pointId: id })}
-    />
+    <div className="space-y-6">
+      <ReplyPanel
+        changes={state.pendingChanges}
+        lastResult={lastResult}
+        importedReplyText={importedReplyText}
+        isLoading={isLoading}
+        error={error}
+        onSubmitReply={handleReply}
+        onAcceptChange={(pointId) => dispatch({ type: "ACCEPT_CHANGE", pointId })}
+        onRejectChange={(pointId) => dispatch({ type: "REJECT_CHANGE", pointId })}
+        onDismissChanges={() => {
+          dispatch({ type: "DISMISS_CHANGES" });
+          setLastResult(null);
+        }}
+        onSelectPoint={(id) => dispatch({ type: "SELECT_POINT", pointId: id })}
+      />
+      <ReplyHistory
+        snapshots={activeSnapshots}
+        onRestore={(snapshotId) => restoreSnapshot(snapshotId)}
+      />
+    </div>
   );
 }
