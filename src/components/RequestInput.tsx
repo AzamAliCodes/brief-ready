@@ -9,6 +9,7 @@ import {
 import { MAX_REQUEST_LENGTH, MIN_REQUEST_LENGTH } from "@/lib/schema";
 import { QUICK_EXAMPLES } from "@/lib/sample";
 import { BlurText } from "./BlurText";
+import { VoiceInputButton } from "./VoiceInputButton";
 
 interface RequestInputProps {
   value: string;
@@ -60,40 +61,48 @@ export function RequestInput({
           aria-describedby="request-counter"
         />
 
-        <div className="flex items-center justify-end gap-3 px-4 pb-3.5 pt-2 sm:px-5">
-          <span
-            id="request-counter"
-            className={`text-xs tabular-nums ${
-              tooLong
-                ? "font-medium text-rose-300"
-                : tooShort
-                  ? "text-amber-300"
-                  : "text-ink-muted"
-            }`}
-          >
-            {totalLen.toLocaleString()} / {MAX_REQUEST_LENGTH.toLocaleString()}
-            {tooShort && ` (minimum ${MIN_REQUEST_LENGTH})`}
-          </span>
+        <div className="flex items-center justify-between gap-3 px-4 pb-3.5 pt-2 sm:px-5">
+          <VoiceInputButton
+            disabled={isLoading}
+            onTranscript={(text) =>
+              onChange(value.trim() ? `${value.trim()}\n${text}` : text)
+            }
+          />
+          <div className="flex items-center gap-3">
+            <span
+              id="request-counter"
+              className={`text-xs tabular-nums ${
+                tooLong
+                  ? "font-medium text-rose-300"
+                  : tooShort
+                    ? "text-amber-300"
+                    : "text-ink-muted"
+              }`}
+            >
+              {totalLen.toLocaleString()} / {MAX_REQUEST_LENGTH.toLocaleString()}
+              {tooShort && ` (minimum ${MIN_REQUEST_LENGTH})`}
+            </span>
 
-          <motion.button
-            type="button"
-            onClick={onAnalyse}
-            disabled={!canSubmit}
-            whileTap={canSubmit ? { scale: 0.97 } : undefined}
-            className="glass-btn-ink inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-35 sm:min-h-0"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                <span>Analysing…</span>
-              </>
-            ) : (
-              <>
-                <span>Analyse request</span>
-                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-              </>
-            )}
-          </motion.button>
+            <motion.button
+              type="button"
+              onClick={onAnalyse}
+              disabled={!canSubmit}
+              whileTap={canSubmit ? { scale: 0.97 } : undefined}
+              className="glass-btn-ink inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-35 sm:min-h-0"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Analysing…</span>
+                </>
+              ) : (
+                <>
+                  <span>Analyse request</span>
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                </>
+              )}
+            </motion.button>
+          </div>
         </div>
       </motion.section>
 
