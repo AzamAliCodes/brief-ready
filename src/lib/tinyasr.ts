@@ -15,7 +15,9 @@ const HF_BASE =
 export const TINYASR_WASM_URL = "/tinyasr/tinyasr.wasm";
 export const TINYASR_WORKER_URL = "/tinyasr/worker.js";
 export const TINYASR_VAD_URL = `${HF_BASE}/silero_vad.onnx.gz`;
+export const TINYASR_LID_URL = `${HF_BASE}/tinylid.bin.gz`;
 export const TINYASR_CACHE_NAME = "briefready-tinyasr-v1";
+export const TINYASR_AUTO_CANDIDATES = "en,hi";
 
 export const TINYASR_MODELS: Record<TinyAsrLang, TinyAsrModelConfig> = {
   en: {
@@ -171,6 +173,18 @@ export async function decodeAudioTo16kPcm(blob: Blob): Promise<Float32Array> {
   } finally {
     await ctx.close().catch(() => {});
   }
+}
+
+export function resolveDetectedLang(code: string | null | undefined): TinyAsrLang {
+  const base = (code ?? "").toLowerCase().split("-")[0]?.trim();
+  return base === "hi" ? "hi" : "en";
+}
+
+export function formatRecordDuration(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 export async function isModelCached(lang: TinyAsrLang): Promise<boolean> {

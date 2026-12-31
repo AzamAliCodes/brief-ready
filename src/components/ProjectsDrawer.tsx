@@ -61,31 +61,31 @@ export function ProjectsDrawer({ open, onClose }: ProjectsDrawerProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex justify-end bg-black/38 backdrop-blur-[10px]"
+          className="fixed inset-0 z-50 flex justify-start bg-black/38 backdrop-blur-[10px]"
         >
           <motion.aside
             role="dialog"
             aria-modal="true"
-            aria-label="Saved projects"
-            initial={{ x: 40, opacity: 0 }}
+            aria-label="Saved briefs"
+            initial={{ x: -40, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 40, opacity: 0 }}
+            exit={{ x: -40, opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="glass-dock flex h-full w-full max-w-[360px] flex-col rounded-none border-y-0 border-r-0 p-5 sm:rounded-l-3xl"
+            className="glass-dock flex h-full w-full max-w-[320px] flex-col rounded-none border-y-0 border-l-0 p-5 sm:rounded-r-3xl"
           >
             <div className="mb-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FolderKanban className="h-4 w-4 text-emerald-300" aria-hidden="true" />
                 <h2 className="text-sm font-semibold tracking-tight text-white">
-                  Projects ({workspace.entries.length})
+                  Briefs ({workspace.entries.length})
                 </h2>
               </div>
               <button
                 type="button"
                 data-sound="close"
                 onClick={onClose}
-                aria-label="Close projects drawer"
+                aria-label="Close briefs sidebar"
                 className="glass-pill inline-flex h-8 w-8 items-center justify-center rounded-full text-stone-200 hover:bg-white/20 hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -113,7 +113,7 @@ export function ProjectsDrawer({ open, onClose }: ProjectsDrawerProps) {
               className="glass-btn-ink mb-4 inline-flex w-full items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>New project request</span>
+              <span>New brief</span>
             </Link>
 
             <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">

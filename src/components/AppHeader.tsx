@@ -7,7 +7,7 @@ import {
   Copy,
   Download,
   FileSearch,
-  FolderKanban,
+  Menu,
   MessageSquareReply,
   MessageSquareText,
   Printer,
@@ -64,14 +64,13 @@ const HOW_IT_WORKS_STEPS = [
  */
 export function AppHeader({ mode = "input" }: AppHeaderProps) {
   const router = useRouter();
-  const { state, workspace, announce, clearAndReset } = useProject();
+  const { state, announce, clearAndReset } = useProject();
   const [copied, setCopied] = useState(false);
   const [confirmStartOver, setConfirmStartOver] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
 
   const showReviewActions = mode === "review" && Boolean(state.project);
-  const projectCount = workspace.entries.length;
 
   useEffect(() => {
     if (!showHowItWorks) return;
@@ -137,32 +136,28 @@ export function AppHeader({ mode = "input" }: AppHeaderProps) {
             showReviewActions ? "max-w-[1280px]" : "max-w-[740px]"
           }`}
         >
-          {/* Left: Brand Wordmark (links home) */}
-          <Link
-            href="/"
-            className="inline-flex min-h-[36px] shrink-0 items-center rounded-full px-2.5 text-[15px] font-semibold tracking-tight text-ink transition hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-0"
-          >
-            BriefReady
-          </Link>
+          {/* Left: Sidebar Menu + Brand Wordmark */}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-sound="open"
+              onClick={() => setShowProjects(true)}
+              aria-label="Open briefs sidebar"
+              title="Briefs"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-white/15 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <Link
+              href="/"
+              className="inline-flex min-h-[36px] shrink-0 items-center rounded-full px-2 text-[15px] font-semibold tracking-tight text-ink transition hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:min-h-0"
+            >
+              BriefReady
+            </Link>
+          </div>
 
           {/* Right: Actions */}
           <div className="flex shrink-0 items-center gap-1.5">
-            {projectCount > 0 && (
-              <button
-                type="button"
-                data-sound="open"
-                onClick={() => setShowProjects(true)}
-                aria-label={`Saved projects (${projectCount})`}
-                title="Saved projects"
-                className="glass-pill inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-ink transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-3"
-              >
-                <FolderKanban className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-                <span className="hidden sm:inline">Projects</span>
-                <span className="text-[10.5px] tabular-nums text-ink-muted">
-                  {projectCount}
-                </span>
-              </button>
-            )}
             {showReviewActions ? (
               <>
                 <button

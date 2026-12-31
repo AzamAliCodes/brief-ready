@@ -5,6 +5,7 @@
 let x = null;
 let MEM = null;
 let vad = null;
+let lidPtr = 0;
 const models = new Map(); // file -> tinyasr_models pointer
 const BEAM = 1; // greedy full-context decoding for fast browser inference
 
@@ -61,6 +62,72 @@ function loadModel(file, buf) {
   models.set(file, handle);
 }
 
+function loadLid(buf) {
+  if (lidPtr) return;
+  const bytes = new Uint8Array(buf);
+  const mPtr = x.tinylid_alloc(bytes.length);
+  mem().set(bytes, mPtr);
+  const handle = x.tinylid_load(mPtr, bytes.length);
+  x.tinylid_dealloc(mPtr, bytes.length);
+  if (!handle) {
+    throw new Error("Could not load language detector.");
+  }
+  if (vad) {
+    const vPtr = x.tinylid_alloc(vad.length);
+    mem().set(vad, vPtr);
+    x.tinylid_set_vad(handle, vPtr, vad.length);
+    x.tinylid_dealloc(vPtr, vad.length);
+  }
+  lidPtr = handle;
+}
+
+function detectLanguage(pcm, candidates) {
+  if (!lidPtr) {
+    return { lang: "en", confidence: 0, hasSpeech: true };
+  }
+  const sampleBytes = pcm.length * 4;
+  const aPtr = x.tinylid_alloc(sampleBytes);
+  new Float32Array(MEM.buffer, aPtr, pcm.length).set(pcm);
+
+  const candBytes = new TextEncoder().encode((candidates || "en,hi") + "\0");
+  const cPtr = x.tinylid_alloc(candBytes.length);
+  mem().set(candBytes, cPtr);
+
+  const outLen = 32;
+  const langOutPtr = x.tinylid_alloc(outLen);
+  mem()[langOutPtr] = 0;
+  const pOutPtr = x.tinylid_alloc(4);
+  new Float32Array(MEM.buffer, pOutPtr, 1)[0] = 0;
+
+  let ret = 0;
+  let lang = "";
+  let confidence = 0;
+  try {
+    ret = x.tinylid_detect(
+      lidPtr,
+      aPtr,
+      pcm.length,
+      cPtr,
+      langOutPtr,
+      outLen,
+      pOutPtr
+    );
+    lang = ret === 1 ? str(langOutPtr) || "" : "";
+    confidence = ret === 1 ? new Float32Array(MEM.buffer, pOutPtr, 1)[0] : 0;
+  } finally {
+    x.tinylid_dealloc(pOutPtr, 4);
+    x.tinylid_dealloc(langOutPtr, outLen);
+    x.tinylid_dealloc(cPtr, candBytes.length);
+    x.tinylid_dealloc(aPtr, sampleBytes);
+  }
+
+  return {
+    lang: lang || "en",
+    confidence,
+    hasSpeech: ret !== 0,
+  };
+}
+
 self.onmessage = async (ev) => {
   const m = ev.data;
   try {
@@ -73,6 +140,12 @@ self.onmessage = async (ev) => {
       x = inst.exports;
       MEM = x.memory;
       self.postMessage({ type: "ready" });
+    } else if (m.type === "lid") {
+      loadLid(m.buf);
+      self.postMessage({ type: "lid-ready" });
+    } else if (m.type === "detect") {
+      const result = detectLanguage(m.pcm, m.candidates);
+      self.postMessage({ type: "detected", ...result });
     } else if (m.type === "model") {
       loadModel(m.file, m.buf);
       self.postMessage({ type: "loaded", file: m.file });
