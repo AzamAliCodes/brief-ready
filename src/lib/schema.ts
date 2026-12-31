@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CATEGORIES } from "./categories";
+import { ALLOWED_MEDIA_MIMES, MAX_MEDIA_FILES, MAX_TOTAL_MEDIA_BYTES } from "./media";
 
 export const Category = z.enum(CATEGORIES);
 
@@ -26,6 +27,7 @@ export const Point = z.object({
   evidence: z.array(Evidence),
   origin: z.enum(["ai", "rule", "user"]),
   edited: z.boolean(),
+  conflict: z.boolean().optional(),
 });
 export type PointType = z.infer<typeof Point>;
 
@@ -55,6 +57,7 @@ export const ModelPoint = z.object({
   status: Status,
   statement: z.string().min(1).max(300),
   quote: z.string().max(500).nullable().optional(),
+  conflict: z.boolean().optional(),
 });
 export type ModelPointType = z.infer<typeof ModelPoint>;
 
@@ -71,6 +74,13 @@ export const ModelAnalysisOutput = z.object({
   questions: z.array(ModelQuestion).max(20),
 });
 export type ModelAnalysisOutputType = z.infer<typeof ModelAnalysisOutput>;
+
+export const ModelMultimodalAnalysisOutput = ModelAnalysisOutput.extend({
+  sourceTranscript: z.string().max(12000),
+});
+export type ModelMultimodalAnalysisOutputType = z.infer<
+  typeof ModelMultimodalAnalysisOutput
+>;
 
 export const ModelReplyUpdate = z.object({
   targetPointId: z.string().nullable().optional(),
@@ -95,16 +105,55 @@ export const MIN_REPLY_LENGTH = 5;
 export const MAX_REPLY_LENGTH = 8000;
 export const MAX_BODY_BYTES = 100 * 1024; // 100 KB
 
-export const AnalyseRequest = z.object({
-  text: z
+export const MediaAttachment = z.object({
+  name: z.string().min(1).max(140),
+  mimeType: z
     .string()
-    .refine((s) => s.trim().length >= MIN_REQUEST_LENGTH, {
-      message: `Please enter at least ${MIN_REQUEST_LENGTH} characters.`,
-    })
-    .refine((s) => s.length <= MAX_REQUEST_LENGTH, {
-      message: `Please keep the request under ${MAX_REQUEST_LENGTH.toLocaleString()} characters.`,
+    .refine((m) => ALLOWED_MEDIA_MIMES.includes(m), {
+      message: "Unsupported file type.",
     }),
+  sizeBytes: z.number().int().positive().max(MAX_TOTAL_MEDIA_BYTES),
+  dataBase64: z.string().min(1),
 });
+export type MediaAttachmentType = z.infer<typeof MediaAttachment>;
+
+export const AnalyseRequest = z
+  .object({
+    text: z
+      .string()
+      .max(MAX_REQUEST_LENGTH, {
+        message: `Please keep the request under ${MAX_REQUEST_LENGTH.toLocaleString()} characters.`,
+      })
+      .optional()
+      .default(""),
+    attachments: z.array(MediaAttachment).max(MAX_MEDIA_FILES).optional().default([]),
+  })
+  .superRefine((data, ctx) => {
+    const hasFiles = data.attachments.length > 0;
+    if (!hasFiles && data.text.trim().length < MIN_REQUEST_LENGTH) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Please enter at least ${MIN_REQUEST_LENGTH} characters or attach a file.`,
+        path: ["text"],
+      });
+    }
+    const decodedTotal = data.attachments.reduce((sum, att) => {
+      const padding = att.dataBase64.endsWith("==")
+        ? 2
+        : att.dataBase64.endsWith("=")
+          ? 1
+          : 0;
+      const estimated = Math.max(0, Math.floor((att.dataBase64.length * 3) / 4) - padding);
+      return sum + estimated;
+    }, 0);
+    if (decodedTotal > MAX_TOTAL_MEDIA_BYTES) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Total attachment size must stay under 3 MB.",
+        path: ["attachments"],
+      });
+    }
+  });
 
 export const ReplyRequest = z.object({
   project: Project,
@@ -129,6 +178,7 @@ export type ChangeRecordType = z.infer<typeof ChangeRecord>;
 export const AnalyseResponse = z.object({
   points: z.array(Point),
   questions: z.array(Question),
+  sourceText: z.string().optional(),
 });
 export type AnalyseResponseType = z.infer<typeof AnalyseResponse>;
 

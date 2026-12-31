@@ -1,11 +1,15 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useProject } from "@/components/ProjectProvider";
 import { ReplyHistory } from "@/components/ReplyHistory";
 import { ReplyPanel } from "@/components/ReplyPanel";
 import { ClientTimeoutError, fetchWithTimeout } from "@/lib/api-client";
-import { CLARIFY_IMPORT_PREFIX, decodeReplyImportHash } from "@/lib/clarify";
+import {
+  CLARIFY_IMPORT_PREFIX,
+  decodeReplyImportHash,
+  decodeReplyImportHashAsync,
+} from "@/lib/clarify";
 import type { ReplyResponseType } from "@/lib/schema";
 import { playSound } from "@/lib/sound";
 
@@ -37,7 +41,26 @@ export default function ReviewReplyPage() {
     getHashSnapshot,
     getServerHashSnapshot
   );
-  const importedReplyText = decodeReplyImportHash(rawHash);
+  const [decodedImport, setDecodedImport] = useState<{
+    hash: string;
+    text: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!rawHash.startsWith(CLARIFY_IMPORT_PREFIX)) return;
+    let active = true;
+    void decodeReplyImportHashAsync(rawHash).then((text) => {
+      if (active) setDecodedImport({ hash: rawHash, text });
+    });
+    return () => {
+      active = false;
+    };
+  }, [rawHash]);
+
+  const importedReplyText =
+    decodedImport?.hash === rawHash
+      ? decodedImport.text
+      : decodeReplyImportHash(rawHash);
 
   if (!state.project) return null;
 

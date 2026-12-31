@@ -14,14 +14,22 @@ export interface VagueTermEntry {
  */
 const RAW_VAGUE_TERMS: readonly VagueTermEntry[] = [
   // English — PRD Section 10 baseline
+  { term: "not too complicated", category: "features", lang: "en" },
   { term: "user friendly", category: "definition_of_done", lang: "en" },
   { term: "user-friendly", category: "definition_of_done", lang: "en" },
   { term: "professional", category: "design", lang: "en" },
+  { term: "kind of like", category: "features", lang: "en" },
   { term: "similar to", category: "features", lang: "en" },
+  { term: "very strong", category: "definition_of_done", lang: "en" },
   { term: "attractive", category: "design", lang: "en" },
   { term: "responsive", category: "definition_of_done", lang: "en" },
+  { term: "colourful", category: "design", lang: "en" },
+  { term: "colorful", category: "design", lang: "en" },
   { term: "scalable", category: "definition_of_done", lang: "en" },
+  { term: "premium", category: "design", lang: "en" },
+  { term: "minimal", category: "design", lang: "en" },
   { term: "quickly", category: "deadline", lang: "en" },
+  { term: "unique", category: "design", lang: "en" },
   { term: "modern", category: "design", lang: "en" },
   { term: "simple", category: "design", lang: "en" },
   { term: "secure", category: "definition_of_done", lang: "en" },
@@ -131,6 +139,28 @@ export function findVagueTerms(text: string): FoundVagueTerm[] {
         end: m.end,
       });
     }
+  }
+
+  // Flag open-ended product analogies like "like Netflix", "like Airbnb", "like Instagram"
+  const analogyRegex = /\blike\s+([A-Z][A-Za-z0-9]*(?:\s+[A-Z][A-Za-z0-9]*)?)\b/g;
+  let analogyMatch: RegExpExecArray | null;
+  while ((analogyMatch = analogyRegex.exec(text)) !== null) {
+    const start = analogyMatch.index;
+    const quote = analogyMatch[0];
+    const end = start + quote.length;
+    const overlaps = usedRanges.some((r) => start < r.end && end > r.start);
+    if (overlaps) continue;
+    usedRanges.push({ start, end });
+    results.push({
+      term: quote.toLowerCase(),
+      category: /airbnb|figma|apple|dribbble/i.test(analogyMatch[1] ?? "")
+        ? "design"
+        : "features",
+      lang: "en",
+      quote,
+      start,
+      end,
+    });
   }
 
   return results.sort((a, b) => a.start - b.start);

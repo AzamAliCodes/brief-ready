@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   buildClarifyPayload,
   buildClarifyUrl,
+  buildClarifyUrlCompressed,
   decodeClarifyPayload,
+  decodeClarifyPayloadAsync,
   decodeReplyImportHash,
+  decodeReplyImportHashAsync,
   encodeClarifyPayload,
   encodeReplyImportUrl,
+  encodeReplyImportUrlCompressed,
   formatClarifyReplyText,
 } from "@/lib/clarify";
 import type { ProjectType } from "@/lib/schema";
@@ -91,5 +95,39 @@ describe("clarify share link encoding", () => {
     const hash = url.slice(url.indexOf("#"));
     expect(decodeReplyImportHash(hash)).toBe(reply);
     expect(decodeReplyImportHash("#other=123")).toBeNull();
+  });
+
+  it("compresses clarify and reply-import URLs with deflate-raw while keeping legacy decoding", async () => {
+    const bigProject: ProjectType = {
+      ...SAMPLE_PROJECT,
+      questions: Array.from({ length: 6 }, (_, i) => ({
+        id: `q${i + 1}`,
+        pointIds: ["p2"],
+        text: `Question ${i + 1}: Which exact pages, features, and content assets should be included in launch scope?`,
+        priority: i < 2 ? "high" : i < 4 ? "medium" : "low",
+        reason: "Unconfirmed scope items cause avoidable rework during design and development.",
+      })),
+    };
+
+    const plainUrl = buildClarifyUrl(bigProject, "https://briefready48.vercel.app");
+    const shortUrl = await buildClarifyUrlCompressed(
+      bigProject,
+      "https://briefready48.vercel.app"
+    );
+    expect(shortUrl.length).toBeLessThan(plainUrl.length);
+    const decoded = await decodeClarifyPayloadAsync(shortUrl.slice(shortUrl.indexOf("#")));
+    expect(decoded).toEqual(buildClarifyPayload(bigProject));
+
+    const longReply = "Regarding launch scope: ".repeat(12) + "बजट 25k.";
+    const plainReply = encodeReplyImportUrl(longReply, "https://briefready48.vercel.app");
+    const shortReply = await encodeReplyImportUrlCompressed(
+      longReply,
+      "https://briefready48.vercel.app"
+    );
+    expect(shortReply.length).toBeLessThan(plainReply.length);
+    const decodedReply = await decodeReplyImportHashAsync(
+      shortReply.slice(shortReply.indexOf("#"))
+    );
+    expect(decodedReply).toBe(longReply);
   });
 });

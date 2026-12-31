@@ -20,19 +20,23 @@ export function ReviewShell({ children }: { children: React.ReactNode }) {
     const pts = state.project?.points ?? [];
     let confirmed = 0;
     let unclear = 0;
+    let conflict = 0;
     let missing = 0;
     for (const p of pts) {
-      if (p.status === "confirmed") confirmed += 1;
+      if (p.conflict) conflict += 1;
+      else if (p.status === "confirmed") confirmed += 1;
       else if (p.status === "unclear") unclear += 1;
       else missing += 1;
     }
-    const total = Math.max(1, confirmed + unclear + missing);
+    const total = Math.max(1, confirmed + unclear + conflict + missing);
     return {
       confirmed,
       unclear,
+      conflict,
       missing,
       okPct: (confirmed / total) * 100,
       warnPct: (unclear / total) * 100,
+      conflictPct: (conflict / total) * 100,
       missPct: (missing / total) * 100,
     };
   }, [state.project]);
@@ -109,7 +113,7 @@ export function ReviewShell({ children }: { children: React.ReactNode }) {
             <div
               className="flex h-1.5 w-full gap-[3px] overflow-hidden rounded-full bg-white/10"
               role="img"
-              aria-label={`${clarity.confirmed} confirmed, ${clarity.unclear} unclear, ${clarity.missing} missing`}
+              aria-label={`${clarity.confirmed} confirmed, ${clarity.unclear} needs clarification, ${clarity.conflict} conflict detected, ${clarity.missing} missing`}
             >
               {clarity.confirmed > 0 && (
                 <motion.div
@@ -129,6 +133,18 @@ export function ReviewShell({ children }: { children: React.ReactNode }) {
                     ease: [0.22, 1, 0.36, 1],
                   }}
                   className="h-full rounded-full bg-amber-400"
+                />
+              )}
+              {clarity.conflict > 0 && (
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${clarity.conflictPct}%` }}
+                  transition={{
+                    duration: 0.45,
+                    delay: 0.08,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="h-full rounded-full bg-rose-400"
                 />
               )}
               {clarity.missing > 0 && (
@@ -158,8 +174,17 @@ export function ReviewShell({ children }: { children: React.ReactNode }) {
                     className="h-1.5 w-1.5 rounded-full bg-amber-400"
                     aria-hidden="true"
                   />
-                  {clarity.unclear} Unclear
+                  {clarity.unclear} Needs clarification
                 </span>
+                {clarity.conflict > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-rose-300">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full bg-rose-400"
+                      aria-hidden="true"
+                    />
+                    {clarity.conflict} Conflict detected
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1.5 text-zinc-300">
                   <span
                     className="h-1.5 w-1.5 rounded-full bg-zinc-400"

@@ -210,7 +210,7 @@ test("full multi-route BriefReady flow: /, /review, /review/brief, /review/check
 
   // 3. Status filter + cross-highlighting work
   const filterGroup = page.getByRole("group", { name: "Filter points by status" });
-  await filterGroup.getByRole("button", { name: /^Unclear/i }).click();
+  await filterGroup.getByRole("button", { name: /^Needs clarification/i }).click();
   await expect(page.getByText("A bakery website")).toBeHidden();
   await page.getByText("Modern style (vague term)").click();
   await expect(

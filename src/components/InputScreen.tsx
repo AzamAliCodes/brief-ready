@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ClientTimeoutError, fetchWithTimeout } from "@/lib/api-client";
+import type { ClientMediaAttachment } from "@/lib/media";
 import type { AnalyseResponseType } from "@/lib/schema";
 import { playSound } from "@/lib/sound";
 import { AppHeader } from "./AppHeader";
@@ -14,6 +15,7 @@ export function InputScreen() {
   const router = useRouter();
   const { dispatch, announce } = useProject();
   const [draftRequest, setDraftRequest] = useState("");
+  const [attachments, setAttachments] = useState<ClientMediaAttachment[]>([]);
   const [isAnalysing, setIsAnalysing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,10 +25,23 @@ export function InputScreen() {
     announce("Analysing project request…");
 
     try {
+      const payload =
+        attachments.length > 0
+          ? {
+              text: draftRequest,
+              attachments: attachments.map(({ name, mimeType, sizeBytes, dataBase64 }) => ({
+                name,
+                mimeType,
+                sizeBytes,
+                dataBase64,
+              })),
+            }
+          : { text: draftRequest };
+
       const res = await fetchWithTimeout("/api/analyse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: draftRequest }),
+        body: JSON.stringify(payload),
       });
       const json: unknown = await res.json();
 
@@ -45,7 +60,7 @@ export function InputScreen() {
         type: "LOAD_PROJECT",
         project: {
           version: 1,
-          requestText: draftRequest,
+          requestText: data.sourceText ?? draftRequest,
           replies: [],
           points: data.points,
           questions: data.questions,
@@ -77,6 +92,8 @@ export function InputScreen() {
       <RequestInput
         value={draftRequest}
         onChange={setDraftRequest}
+        attachments={attachments}
+        onAttachmentsChange={setAttachments}
         onAnalyse={handleAnalyse}
         isLoading={isAnalysing}
         error={error}

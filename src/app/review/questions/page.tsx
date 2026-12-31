@@ -2,7 +2,7 @@
 
 import { QuestionList } from "@/components/QuestionList";
 import { useProject } from "@/components/ProjectProvider";
-import { buildClarifyUrl } from "@/lib/clarify";
+import { buildClarifyUrlCompressed } from "@/lib/clarify";
 
 export default function ReviewQuestionsPage() {
   const { state, dispatch, announce } = useProject();
@@ -21,7 +21,7 @@ export default function ReviewQuestionsPage() {
       onDelete={(id) => dispatch({ type: "DELETE_QUESTION", id })}
       onSelectPoint={(id) => dispatch({ type: "SELECT_POINT", pointId: id })}
       onCopyAnnounce={announce}
-      getShareUrl={() => buildClarifyUrl(project, window.location.origin)}
+      getShareUrl={() => buildClarifyUrlCompressed(project, window.location.origin)}
     />
   );
 }

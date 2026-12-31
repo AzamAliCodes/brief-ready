@@ -2,8 +2,11 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import {
   ModelAnalysisOutput,
+  ModelMultimodalAnalysisOutput,
   ModelReplyOutput,
+  type MediaAttachmentType,
   type ModelAnalysisOutputType,
+  type ModelMultimodalAnalysisOutputType,
   type ModelReplyOutputType,
   type ProjectType,
 } from "../schema";
@@ -11,6 +14,7 @@ import {
   ANALYSE_SYSTEM_PROMPT,
   REPLY_SYSTEM_PROMPT,
   buildAnalyseUserPrompt,
+  buildMultimodalAnalyseUserPrompt,
   buildReplyUserPrompt,
 } from "./prompts";
 
@@ -38,6 +42,7 @@ export type RawGenerateFn = (params: {
   userPrompt: string;
   responseJsonSchema: Record<string, unknown>;
   signal: AbortSignal;
+  attachments?: MediaAttachmentType[];
 }) => Promise<string>;
 
 function sanitizeJsonSchema(node: unknown): unknown {
@@ -81,6 +86,9 @@ function toGeminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
 }
 
 const ANALYSIS_JSON_SCHEMA = toGeminiJsonSchema(ModelAnalysisOutput);
+const MULTIMODAL_ANALYSIS_JSON_SCHEMA = toGeminiJsonSchema(
+  ModelMultimodalAnalysisOutput
+);
 const REPLY_JSON_SCHEMA = toGeminiJsonSchema(ModelReplyOutput);
 
 let customGenerator: RawGenerateFn | null = null;
@@ -105,6 +113,7 @@ const defaultGenerate: RawGenerateFn = async ({
   userPrompt,
   responseJsonSchema,
   signal,
+  attachments,
 }) => {
   const apiKey = process.env.GEMINI_API_KEY?.trim().replace(/^["']|["']$/g, "");
   if (!apiKey) {
@@ -128,10 +137,28 @@ const defaultGenerate: RawGenerateFn = async ({
       });
     });
 
+    const contents =
+      attachments && attachments.length > 0
+        ? [
+            {
+              role: "user",
+              parts: [
+                { text: userPrompt },
+                ...attachments.map((att) => ({
+                  inlineData: {
+                    mimeType: att.mimeType,
+                    data: att.dataBase64,
+                  },
+                })),
+              ],
+            },
+          ]
+        : userPrompt;
+
     return Promise.race([
       ai.models.generateContent({
         model,
-        contents: userPrompt,
+        contents,
         config: {
           systemInstruction: systemPrompt,
           temperature: 0.1,
@@ -201,6 +228,7 @@ async function runWithSchemaRetry<T>(params: {
   responseJsonSchema: Record<string, unknown>;
   schema: z.ZodType<T>;
   timeoutMs?: number;
+  attachments?: MediaAttachmentType[];
 }): Promise<T> {
   const generate = customGenerator ?? defaultGenerate;
   const timeoutMs = params.timeoutMs ?? TOTAL_TIMEOUT_MS;
@@ -230,6 +258,7 @@ async function runWithSchemaRetry<T>(params: {
           userPrompt: prompt,
           responseJsonSchema: params.responseJsonSchema,
           signal: controller.signal,
+          ...(params.attachments?.length ? { attachments: params.attachments } : {}),
         }),
         deadlinePromise,
       ]);
@@ -276,6 +305,24 @@ export async function generateAnalysis(
     responseJsonSchema: ANALYSIS_JSON_SCHEMA,
     schema: ModelAnalysisOutput,
     timeoutMs,
+  });
+}
+
+export async function generateMultimodalAnalysis(
+  requestText: string,
+  attachments: MediaAttachmentType[],
+  timeoutMs?: number
+): Promise<ModelMultimodalAnalysisOutputType> {
+  return runWithSchemaRetry({
+    systemPrompt: ANALYSE_SYSTEM_PROMPT,
+    userPrompt: buildMultimodalAnalyseUserPrompt(
+      requestText,
+      attachments.map((a) => a.name)
+    ),
+    responseJsonSchema: MULTIMODAL_ANALYSIS_JSON_SCHEMA,
+    schema: ModelMultimodalAnalysisOutput,
+    timeoutMs,
+    attachments,
   });
 }
 
