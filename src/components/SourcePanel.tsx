@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { EvidenceType, PointType, StatusType } from "@/lib/schema";
 
 interface SourcePanelProps {
@@ -181,7 +182,10 @@ export function SourcePanel({
   variant = "sidebar",
 }: SourcePanelProps) {
   const activeMarkRef = useRef<HTMLElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const hero = variant === "hero";
+  const isLongRequest =
+    requestText.length > 360 || requestText.split(/\r?\n/).length > 5;
 
   useEffect(() => {
     if (!selectedPointId) return;
@@ -212,6 +216,15 @@ export function SourcePanel({
     return { requestEntries: req, replyEntriesMap: rep };
   }, [points]);
 
+  const selectedIsDeep = useMemo(() => {
+    if (!selectedPointId || !isLongRequest) return false;
+    return requestEntries.some(
+      (entry) => entry.point.id === selectedPointId && entry.evidence.start > 260
+    );
+  }, [selectedPointId, isLongRequest, requestEntries]);
+
+  const showFullRequest = !isLongRequest || expanded || selectedIsDeep;
+
   return (
     <aside
       aria-label="Original request and client replies"
@@ -238,14 +251,41 @@ export function SourcePanel({
       </div>
 
       <div className={hero ? "px-6 py-5 sm:px-8 sm:py-6" : "px-5 py-5"}>
-        <HighlightedDocument
-          text={requestText}
-          entries={requestEntries}
-          selectedPointId={selectedPointId}
-          onSelectPoint={onSelectPoint}
-          activeMarkRef={activeMarkRef}
-          hero={hero}
-        />
+        <div
+          className={
+            showFullRequest
+              ? "relative"
+              : "relative max-h-[156px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_62%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_62%,transparent_100%)]"
+          }
+        >
+          <HighlightedDocument
+            text={requestText}
+            entries={requestEntries}
+            selectedPointId={selectedPointId}
+            onSelectPoint={onSelectPoint}
+            activeMarkRef={activeMarkRef}
+            hero={hero}
+          />
+        </div>
+
+        {isLongRequest && (
+          <div className="mt-2.5 flex justify-start">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              aria-expanded={showFullRequest}
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-ink-muted transition hover:bg-white/10 hover:text-ink"
+            >
+              <span>{showFullRequest ? "Show less" : "Read more"}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  showFullRequest ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        )}
       </div>
 
       {replies.map((replyText, idx) => (
