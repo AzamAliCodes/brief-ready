@@ -4,6 +4,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import Link from "next/link";
 import { useProject } from "@/components/ProjectProvider";
 import { deriveBrief, deriveChecklist } from "@/lib/derive";
+import { assessFeasibility } from "@/lib/feasibility";
 import { deriveProjectTitle } from "@/lib/workspace";
 
 export default function ReviewPrintPage() {
@@ -40,8 +41,12 @@ export default function ReviewPrintPage() {
   const title = deriveProjectTitle(project);
   const brief = deriveBrief(project);
   const checklist = deriveChecklist(project);
+  const feasibility = assessFeasibility(project);
   const confirmed = project.points.filter((p) => p.status === "confirmed").length;
-  const unclear = project.points.filter((p) => p.status === "unclear").length;
+  const conflicts = project.points.filter((p) => p.conflict).length;
+  const needsClarification = project.points.filter(
+    (p) => p.status === "unclear" && !p.conflict
+  ).length;
   const missing = project.points.filter((p) => p.status === "missing").length;
   const today = new Date().toLocaleDateString(undefined, {
     day: "numeric",
@@ -86,7 +91,9 @@ export default function ReviewPrintPage() {
             </h1>
             <p className="mt-0.5 text-xs text-[#444444]">
               Prepared on {today} &middot; {confirmed} confirmed &middot;{" "}
-              {unclear} unclear &middot; {missing} missing
+              {needsClarification} needs clarification
+              {conflicts > 0 ? ` · ${conflicts} conflict detected` : ""} &middot;{" "}
+              {missing} missing
             </p>
           </div>
           <span className="border border-[#111111] px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-[#111111]">
@@ -193,7 +200,33 @@ export default function ReviewPrintPage() {
           </section>
         )}
 
-        {/* 5. Sign-off Block */}
+        {/* 5. Feasibility Summary */}
+        <section className="mt-6 break-inside-avoid">
+          <h2 className="border-b border-[#111111] pb-1 text-xs font-bold tracking-wider uppercase">
+            5. Feasibility Check — {feasibility.label}
+          </h2>
+          {feasibility.items.length === 0 ? (
+            <p className="mt-2 text-xs text-[#333333]">
+              No major scope, timeline, or budget red flags spotted in this request.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-2 text-xs">
+              {feasibility.items.map((item) => (
+                <li
+                  key={item.id}
+                  className="rounded border border-[#d6d6d0] bg-[#f7f7f4] p-2.5"
+                >
+                  <p className="font-semibold text-[#111111]">{item.issue}</p>
+                  <p className="mt-0.5 text-[11px] text-[#333333]">
+                    <strong>Suggested compromise:</strong> {item.compromise}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* 6. Sign-off Block */}
         <section className="mt-8 break-inside-avoid border-t-[1.5px] border-[#111111] pt-4">
           <h2 className="text-xs font-bold tracking-wider uppercase">
             Scope Confirmation
