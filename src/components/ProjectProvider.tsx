@@ -51,6 +51,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const [workspace, setWorkspace] = useState<WorkspaceType>(emptyWorkspace);
   const [announcement, setAnnouncement] = useState("");
   const latestWorkspaceRef = useRef<WorkspaceType>(workspace);
+  const dirtyWorkspaceRef = useRef(false);
   const isSampleRef = useRef(false);
 
   useEffect(() => {
@@ -62,26 +63,36 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   }, [state.isSample]);
 
   useEffect(() => {
+    const hadV2 =
+      typeof window !== "undefined" &&
+      window.localStorage.getItem("briefready:workspace:v2") !== null;
     const ws = loadWorkspace();
     const active = ws.entries.find((e) => e.id === ws.activeId) ?? null;
+    if (ws.entries.length > 0 && !hadV2) {
+      dirtyWorkspaceRef.current = true;
+    }
     latestWorkspaceRef.current = ws;
     // Schedule workspace sync cleanly outside synchronous effect body
     queueMicrotask(() => setWorkspace(ws));
     rawDispatch({ type: "HYDRATE", project: active?.project ?? null });
   }, []);
 
-  // Debounce workspace persistence while flushing on pagehide.
+  // Debounce workspace persistence while flushing on pagehide (only when dirty
+  // so an untouched empty tab never overwrites another tab's saved workspace).
   useEffect(() => {
-    if (!state.hydrated) return;
+    if (!state.hydrated || !dirtyWorkspaceRef.current) return;
     const timer = window.setTimeout(() => {
       saveWorkspace(workspace);
+      dirtyWorkspaceRef.current = false;
     }, 120);
     return () => window.clearTimeout(timer);
   }, [state.hydrated, workspace]);
 
   useEffect(() => {
     const flush = () => {
+      if (!dirtyWorkspaceRef.current) return;
       saveWorkspace(latestWorkspaceRef.current);
+      dirtyWorkspaceRef.current = false;
     };
     window.addEventListener("pagehide", flush);
     return () => window.removeEventListener("pagehide", flush);
@@ -95,6 +106,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
       setWorkspace((prev) => {
         const active = prev.entries.find((e) => e.id === prev.activeId);
         if (active?.project === proj) return prev;
+        dirtyWorkspaceRef.current = true;
         return updateActiveProject(prev, proj);
       });
     });
@@ -104,6 +116,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
     rawDispatch(action);
     if (action.type === "LOAD_PROJECT" && !action.isSample) {
       isSampleRef.current = false;
+      dirtyWorkspaceRef.current = true;
       setWorkspace(
         (prev) => addProjectEntry(prev, action.project).workspace
       );
@@ -111,6 +124,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
       setWorkspace((prev) => {
         const active = prev.entries.find((e) => e.id === prev.activeId);
         if (!active) return prev;
+        dirtyWorkspaceRef.current = true;
         const nextProject = {
           ...active.project,
           replies: [...active.project.replies, action.reply],
@@ -137,6 +151,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
     setWorkspace((prev) => {
       const next = { ...prev, activeId: null };
       latestWorkspaceRef.current = next;
+      dirtyWorkspaceRef.current = false;
       saveWorkspace(next);
       return next;
     });
@@ -150,6 +165,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
       );
       if (!entry) return;
       isSampleRef.current = false;
+      dirtyWorkspaceRef.current = true;
       setWorkspace((prev) => ({ ...prev, activeId: entryId }));
       rawDispatch({
         type: "LOAD_PROJECT",
@@ -163,6 +179,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
 
   const renameProject = useCallback(
     (entryId: string, title: string) => {
+      dirtyWorkspaceRef.current = true;
       setWorkspace((prev) => renameProjectEntry(prev, entryId, title));
       announce("Project renamed.");
     },
@@ -172,8 +189,12 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
   const deleteProject = useCallback(
     (entryId: string) => {
       const wasActive = latestWorkspaceRef.current.activeId === entryId;
+      dirtyWorkspaceRef.current = true;
       setWorkspace((prev) => {
         const next = deleteProjectEntry(prev, entryId);
+        if (next.entries.length === 0) {
+          clearProject();
+        }
         if (wasActive) {
           const fallback = next.entries.find((e) => e.id === next.activeId);
           rawDispatch({
@@ -207,6 +228,7 @@ export function ProjectProvider({ children }: { children: React.ReactNode }) {
         project: restoredProject,
         isSample: false,
       });
+      dirtyWorkspaceRef.current = true;
       setWorkspace((prev) =>
         updateActiveProject(prev, restoredProject, `Restored: ${snap.label}`)
       );
