@@ -47,14 +47,60 @@ describe("POST /api/analyse", () => {
     expect(called).toBe(false);
   });
 
-  it("returns 413 when body exceeds 100 KB", async () => {
-    const huge = "a".repeat(105 * 1024);
+  it("returns 413 when body exceeds the 4.5 MB multimodal limit", async () => {
+    const huge = "a".repeat(Math.ceil(4.6 * 1024 * 1024));
     const res = await analysePOST(
       makeRequest("http://localhost/api/analyse", { text: huge })
     );
     expect(res.status).toBe(413);
     const json = await res.json();
     expect(json.error.code).toBe("TOO_LARGE");
+  });
+
+  it("extracts and verifies quotes from binary media attachments via sourceTranscript", async () => {
+    let receivedAttachments = 0;
+    setCustomGenerator(async ({ attachments }) => {
+      receivedAttachments = attachments?.length ?? 0;
+      return JSON.stringify({
+        sourceTranscript: "[From scope.pdf]: Build a bakery site with 4 pages and no blog.",
+        points: [
+          {
+            ref: "p1",
+            category: "pages",
+            status: "confirmed",
+            statement: "Bakery site with 4 pages",
+            quote: "4 pages",
+          },
+          {
+            ref: "p2",
+            category: "features",
+            status: "confirmed",
+            statement: "No blog included",
+            quote: "no blog",
+          },
+        ],
+        questions: [],
+      });
+    });
+
+    const res = await analysePOST(
+      makeRequest("http://localhost/api/analyse", {
+        text: "",
+        attachments: [
+          {
+            name: "scope.pdf",
+            mimeType: "application/pdf",
+            sizeBytes: 12,
+            dataBase64: btoa("fake-pdf-bin"),
+          },
+        ],
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(receivedAttachments).toBe(1);
+    const json = await res.json();
+    expect(json.sourceText).toContain("[From scope.pdf]");
+    expect(json.points.some((p: { statement: string; status: string }) => p.statement.includes("4 pages") && p.status === "confirmed")).toBe(true);
   });
 
   it("returns verified points & questions on valid model response", async () => {

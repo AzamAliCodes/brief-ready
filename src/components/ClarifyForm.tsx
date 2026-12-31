@@ -9,10 +9,10 @@ import {
   Send,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
-  decodeClarifyPayload,
-  encodeReplyImportUrl,
+  decodeClarifyPayloadAsync,
+  encodeReplyImportUrlCompressed,
   formatClarifyReplyText,
   type ClarifyPayload,
 } from "@/lib/clarify";
@@ -67,10 +67,24 @@ export function ClarifyForm() {
     getServerHashSnapshot
   );
 
-  const payload: ClarifyPayload | null = useMemo(() => {
-    if (rawHash === "__SSR__") return null;
-    return decodeClarifyPayload(rawHash);
+  const [decoded, setDecoded] = useState<{
+    hash: string;
+    payload: ClarifyPayload | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (rawHash === "__SSR__") return;
+    let active = true;
+    void decodeClarifyPayloadAsync(rawHash).then((result) => {
+      if (active) setDecoded({ hash: rawHash, payload: result });
+    });
+    return () => {
+      active = false;
+    };
   }, [rawHash]);
+
+  const isResolving = rawHash === "__SSR__" || decoded?.hash !== rawHash;
+  const payload = decoded?.hash === rawHash ? decoded.payload : null;
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [notSure, setNotSure] = useState<Record<string, boolean>>({});
@@ -88,7 +102,7 @@ export function ClarifyForm() {
     ).length;
   }, [payload, answers, notSure]);
 
-  function handleGenerate(e: React.FormEvent) {
+  async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
     if (!payload) return;
     const replyText = formatClarifyReplyText(
@@ -99,7 +113,10 @@ export function ClarifyForm() {
       }))
     );
     if (!replyText) return;
-    const importUrl = encodeReplyImportUrl(replyText, window.location.origin);
+    const importUrl = await encodeReplyImportUrlCompressed(
+      replyText,
+      window.location.origin
+    );
     setGenerated({ replyText, importUrl });
     playSound("success");
   }
@@ -120,7 +137,7 @@ export function ClarifyForm() {
     window.setTimeout(() => setCopiedLink(false), 1800);
   }
 
-  if (rawHash === "__SSR__") {
+  if (isResolving) {
     return (
       <main className="mx-auto max-w-[700px] px-4 py-16 text-center text-sm text-ink-muted">
         Loading questions…

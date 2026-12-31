@@ -10,21 +10,26 @@ export function apiError(
 }
 
 export async function readJsonBodyWithLimit(
-  request: Request
+  request: Request,
+  maxBytes: number = MAX_BODY_BYTES
 ): Promise<
   | { ok: true; data: unknown }
   | { ok: false; response: NextResponse }
 > {
+  const limitLabel =
+    maxBytes >= 1024 * 1024
+      ? `${(maxBytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.round(maxBytes / 1024)} KB`;
   const contentLengthHeader = request.headers.get("content-length");
   if (contentLengthHeader) {
     const contentLength = Number.parseInt(contentLengthHeader, 10);
-    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
       return {
         ok: false,
         response: apiError(
           413,
           "TOO_LARGE",
-          "Request body exceeds the 100 KB limit."
+          `Request body exceeds the ${limitLabel} limit.`
         ),
       };
     }
@@ -41,13 +46,13 @@ export async function readJsonBodyWithLimit(
   }
 
   const byteSize = new TextEncoder().encode(rawText).byteLength;
-  if (byteSize > MAX_BODY_BYTES) {
+  if (byteSize > maxBytes) {
     return {
       ok: false,
       response: apiError(
         413,
         "TOO_LARGE",
-        "Request body exceeds the 100 KB limit."
+        `Request body exceeds the ${limitLabel} limit.`
       ),
     };
   }

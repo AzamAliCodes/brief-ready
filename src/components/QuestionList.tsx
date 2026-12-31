@@ -31,7 +31,7 @@ interface QuestionListProps {
   onDelete: (id: string) => void;
   onSelectPoint: (pointId: string) => void;
   onCopyAnnounce: (msg: string) => void;
-  getShareUrl?: () => string;
+  getShareUrl?: () => string | Promise<string>;
 }
 
 export function QuestionList({
@@ -57,7 +57,7 @@ export function QuestionList({
 
   async function handleShareLink() {
     if (!getShareUrl || questions.length === 0) return;
-    const url = getShareUrl();
+    const url = await getShareUrl();
     const previewPath = url.replace(/^https?:\/\/[^/]+/, "");
     setSharePreviewPath(previewPath);
     try {
