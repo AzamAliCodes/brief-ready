@@ -14,6 +14,7 @@ export function ReviewShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { state, dispatch, announce } = useProject();
   const isOverview = pathname === "/review";
+  const isPrint = pathname === "/review/print";
 
   const clarity = useMemo(() => {
     const pts = state.project?.points ?? [];
@@ -43,6 +44,10 @@ export function ReviewShell({ children }: { children: React.ReactNode }) {
       isSample: true,
     });
     announce("Loaded saved sample demo result.");
+  }
+
+  if (isPrint) {
+    return <>{children}</>;
   }
 
   return (

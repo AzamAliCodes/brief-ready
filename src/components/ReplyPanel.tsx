@@ -23,6 +23,7 @@ import { StatusBadge } from "./StatusBadge";
 interface ReplyPanelProps {
   changes: ChangeRecordType[];
   lastResult?: { reply: string; changeCount: number } | null;
+  importedReplyText?: string | null;
   isLoading: boolean;
   error: string | null;
   onSubmitReply: (replyText: string) => Promise<boolean> | boolean | void;
@@ -35,6 +36,7 @@ interface ReplyPanelProps {
 export function ReplyPanel({
   changes,
   lastResult = null,
+  importedReplyText = null,
   isLoading,
   error,
   onSubmitReply,
@@ -44,20 +46,25 @@ export function ReplyPanel({
   onSelectPoint,
 }: ReplyPanelProps) {
   const [replyText, setReplyText] = useState("");
+  const [hasEdited, setHasEdited] = useState(false);
+
+  const displayedReply =
+    !hasEdited && !replyText && importedReplyText ? importedReplyText : replyText;
 
   const canSubmit =
     !isLoading &&
-    replyText.trim().length >= MIN_REPLY_LENGTH &&
-    replyText.length <= MAX_REPLY_LENGTH;
+    displayedReply.trim().length >= MIN_REPLY_LENGTH &&
+    displayedReply.length <= MAX_REPLY_LENGTH;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
     // Keep the user's entered text visible while merging and on error;
     // clear only after the merge succeeds.
-    const result = await onSubmitReply(replyText);
+    const result = await onSubmitReply(displayedReply);
     if (result === true) {
       setReplyText("");
+      setHasEdited(true);
     }
   }
 
@@ -76,7 +83,10 @@ export function ReplyPanel({
           </label>
           <button
             type="button"
-            onClick={() => setReplyText(SAMPLE_REPLY)}
+            onClick={() => {
+              setHasEdited(true);
+              setReplyText(SAMPLE_REPLY);
+            }}
             disabled={isLoading}
             className="glass-pill inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 py-1 text-xs font-medium text-ink transition hover:bg-white/15 disabled:opacity-50 sm:min-h-0"
           >
@@ -85,10 +95,20 @@ export function ReplyPanel({
           </button>
         </div>
 
+        {!hasEdited && importedReplyText && (
+          <p className="glass-teal rounded-2xl px-3 py-2 text-xs text-emerald-100">
+            Imported answers from a client clarification link — review and click{" "}
+            <strong>Update from reply</strong> to verify quotes and merge.
+          </p>
+        )}
+
         <textarea
           id="client-reply-textarea"
-          value={replyText}
-          onChange={(e) => setReplyText(e.target.value)}
+          value={displayedReply}
+          onChange={(e) => {
+            setHasEdited(true);
+            setReplyText(e.target.value);
+          }}
           disabled={isLoading}
           rows={4}
           placeholder="We need 4 pages (Home, Menu, About, Contact). Deadline is 15 March."

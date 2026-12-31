@@ -5,10 +5,13 @@ import {
   AlertCircle,
   ArrowUp,
   Loader2,
+  X,
 } from "lucide-react";
+import { useState } from "react";
 import { MAX_REQUEST_LENGTH, MIN_REQUEST_LENGTH } from "@/lib/schema";
 import { QUICK_EXAMPLES } from "@/lib/sample";
 import { BlurText } from "./BlurText";
+import { VoiceInputButton } from "./VoiceInputButton";
 
 interface RequestInputProps {
   value: string;
@@ -25,6 +28,8 @@ export function RequestInput({
   isLoading,
   error,
 }: RequestInputProps) {
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceActive, setVoiceActive] = useState(false);
   const trimmedLen = value.trim().length;
   const totalLen = value.length;
   const tooShort = trimmedLen > 0 && trimmedLen < MIN_REQUEST_LENGTH;
@@ -60,41 +65,69 @@ export function RequestInput({
           aria-describedby="request-counter"
         />
 
-        <div className="flex items-center justify-end gap-3 px-4 pb-3.5 pt-2 sm:px-5">
-          <span
-            id="request-counter"
-            className={`text-xs tabular-nums ${
-              tooLong
-                ? "font-medium text-rose-300"
-                : tooShort
-                  ? "text-amber-300"
-                  : "text-ink-muted"
-            }`}
-          >
-            {totalLen.toLocaleString()} / {MAX_REQUEST_LENGTH.toLocaleString()}
-            {tooShort && ` (minimum ${MIN_REQUEST_LENGTH})`}
-          </span>
+        <div className="flex min-h-[56px] items-center justify-between gap-2 px-4 pb-3.5 pt-2 sm:gap-3 sm:px-5">
+          <VoiceInputButton
+            disabled={isLoading}
+            onTranscript={(text) =>
+              onChange(value.trim() ? `${value.trim()}\n${text}` : text)
+            }
+            onError={setVoiceError}
+            onActiveChange={setVoiceActive}
+          />
+          {!voiceActive && (
+            <div className="ml-auto flex items-center gap-2.5 sm:gap-3">
+              <span
+                id="request-counter"
+                className={`text-xs tabular-nums ${
+                  tooLong
+                    ? "font-medium text-rose-300"
+                    : tooShort
+                      ? "text-amber-300"
+                      : "text-ink-muted"
+                }`}
+              >
+                {totalLen.toLocaleString()} / {MAX_REQUEST_LENGTH.toLocaleString()}
+                {tooShort && ` (minimum ${MIN_REQUEST_LENGTH})`}
+              </span>
 
-          <motion.button
-            type="button"
-            onClick={onAnalyse}
-            disabled={!canSubmit}
-            whileTap={canSubmit ? { scale: 0.97 } : undefined}
-            className="glass-btn-ink inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-35 sm:min-h-0"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                <span>Analysing…</span>
-              </>
-            ) : (
-              <>
-                <span>Analyse request</span>
-                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-              </>
-            )}
-          </motion.button>
+              <motion.button
+                type="button"
+                onClick={onAnalyse}
+                disabled={!canSubmit}
+                whileTap={canSubmit ? { scale: 0.97 } : undefined}
+                className="glass-btn-ink inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-35 sm:min-h-0"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>Analysing…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Analyse request</span>
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </>
+                )}
+              </motion.button>
+            </div>
+          )}
         </div>
+        {voiceError && (
+          <div
+            role="alert"
+            className="mx-4 mb-3 flex items-center justify-between gap-2 rounded-2xl border border-rose-400/30 bg-rose-500/12 px-3 py-2 text-xs text-rose-100 sm:mx-5"
+          >
+            <span>{voiceError}</span>
+            <button
+              type="button"
+              onClick={() => setVoiceError(null)}
+              aria-label="Dismiss voice message"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-rose-200 hover:bg-white/10"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </motion.section>
 
       <AnimatePresence>

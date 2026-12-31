@@ -241,3 +241,17 @@ body {
     }
   }
 }
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    color-scheme: light !important;
+  }
+  .app-bg,
+  .app-scrim,
+  [data-print-hide] {
+    display: none !important;
+  }
+}

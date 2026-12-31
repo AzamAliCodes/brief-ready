@@ -1,8 +1,10 @@
 "use client";
 
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { formatQuestions } from "@/lib/export";
+import { playSound } from "@/lib/sound";
 import type { PriorityType, QuestionType } from "@/lib/schema";
 import { CopyButton } from "./CopyButton";
 import { GlassSelect } from "./GlassSelect";
@@ -29,6 +31,7 @@ interface QuestionListProps {
   onDelete: (id: string) => void;
   onSelectPoint: (pointId: string) => void;
   onCopyAnnounce: (msg: string) => void;
+  getShareUrl?: () => string;
 }
 
 export function QuestionList({
@@ -38,16 +41,45 @@ export function QuestionList({
   onDelete,
   onSelectPoint,
   onCopyAnnounce,
+  getShareUrl,
 }: QuestionListProps) {
   const [showAdd, setShowAdd] = useState(false);
   const [newText, setNewText] = useState("");
   const [newPriority, setNewPriority] = useState<PriorityType>("high");
   const [newReason, setNewReason] = useState("");
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
+  const [sharePreviewPath, setSharePreviewPath] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [editPriority, setEditPriority] = useState<PriorityType>("high");
   const [editReason, setEditReason] = useState("");
+
+  async function handleShareLink() {
+    if (!getShareUrl || questions.length === 0) return;
+    const url = getShareUrl();
+    const previewPath = url.replace(/^https?:\/\/[^/]+/, "");
+    setSharePreviewPath(previewPath);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+    setShareLinkCopied(true);
+    playSound("success");
+    onCopyAnnounce("Clarification link copied. Share it with your client.");
+    window.setTimeout(() => setShareLinkCopied(false), 2400);
+  }
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -69,6 +101,21 @@ export function QuestionList({
           Ordered by rework risk (High → Low).
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
+          {getShareUrl && questions.length > 0 && (
+            <button
+              type="button"
+              data-sound="none"
+              onClick={handleShareLink}
+              className="glass-pill inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-white/15 sm:min-h-0"
+            >
+              {shareLinkCopied ? (
+                <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              )}
+              <span>{shareLinkCopied ? "Link copied" : "Share link"}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
@@ -84,6 +131,22 @@ export function QuestionList({
           />
         </div>
       </div>
+
+      {sharePreviewPath && questions.length > 0 && (
+        <div className="glass-teal flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs text-emerald-100">
+          <span>
+            Client link ready — contains only these open questions and short
+            quotes (no private edits).
+          </span>
+          <Link
+            href={sharePreviewPath}
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-white underline underline-offset-2 hover:text-emerald-100"
+          >
+            <span>Open preview</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
 
       {showAdd && (
         <form
