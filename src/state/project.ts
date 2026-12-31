@@ -10,7 +10,7 @@ import type {
   StatusType,
 } from "@/lib/schema";
 
-export type StatusFilter = "all" | StatusType;
+export type StatusFilter = "all" | "conflict" | StatusType;
 
 export interface AppState {
   hydrated: boolean;

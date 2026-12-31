@@ -100,7 +100,7 @@ describe("BriefReady routed UI", () => {
 
     expect(screen.getByText(/Sample demo result:/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^Unclear\s+\d+$/i }));
+    await user.click(screen.getByRole("button", { name: /^Needs clarification\s+\d+$/i }));
     await user.click(screen.getByText(/Modern visual style/i));
 
     const marks = document.querySelectorAll('mark[data-selected="true"]');

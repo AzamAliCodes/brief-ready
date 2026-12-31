@@ -12,6 +12,7 @@ import type {
   PriorityType,
   QuestionType,
 } from "./schema";
+import { detectInternalConflicts } from "./conflicts";
 import { findVagueTermInStatement, findVagueTerms } from "./vague";
 import {
   enforceQuoteSafety,
@@ -84,7 +85,7 @@ export function applyRules(
       point: {
         id: "",
         category: draft.category,
-        status: safe.status,
+        status: draft.conflict ? "unclear" : safe.status,
         statement,
         evidence: [
           {
@@ -97,7 +98,58 @@ export function applyRules(
         ],
         origin: "ai",
         edited: false,
+        ...(draft.conflict ? { conflict: true } : {}),
       },
+    });
+  }
+
+  // Rule 5b: deterministic internal conflict detection across the same request
+  const internalConflicts = detectInternalConflicts(requestText);
+  const conflictQuestions: Array<{
+    category: CategoryType;
+    text: string;
+    reason: string;
+    pointRef: string;
+  }> = [];
+
+  for (const conflict of internalConflicts) {
+    const ref = conflict.id;
+    const alreadyFlagged = kept.some(
+      (wp) =>
+        wp.point.conflict &&
+        wp.point.category === conflict.category &&
+        wp.point.evidence.some((ev) =>
+          conflict.evidence.some(
+            (ce) => ev.start < ce.end && ev.end > ce.start
+          )
+        )
+    );
+    if (alreadyFlagged) continue;
+
+    kept.push({
+      ref,
+      point: {
+        id: "",
+        category: conflict.category,
+        status: "unclear",
+        statement: conflict.statement,
+        evidence: conflict.evidence.map((ev) => ({
+          source: "request",
+          replyIndex: null,
+          quote: ev.quote,
+          start: ev.start,
+          end: ev.end,
+        })),
+        origin: "rule",
+        edited: false,
+        conflict: true,
+      },
+    });
+    conflictQuestions.push({
+      category: conflict.category,
+      text: conflict.question,
+      reason: conflict.reason,
+      pointRef: ref,
     });
   }
 
@@ -150,6 +202,7 @@ export function applyRules(
       if (distinct.size > 1) {
         for (const wp of confirmedInCat) {
           wp.point.status = "unclear";
+          wp.point.conflict = true;
         }
       }
     }
@@ -244,6 +297,20 @@ export function applyRules(
       text: q.text.trim(),
       priority: q.priority,
       reason: q.reason.trim(),
+    });
+  }
+
+  // Always add High-priority questions for detected internal conflicts
+  for (const cq of conflictQuestions) {
+    const pid = refToId.get(cq.pointRef);
+    if (!pid) continue;
+    coveredGapCategories.add(cq.category);
+    workingQuestions.push({
+      id: "",
+      pointIds: [pid],
+      text: cq.text,
+      priority: "high",
+      reason: cq.reason,
     });
   }
 

@@ -20,7 +20,7 @@ const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: StatusType; label: string }> = [
   { value: "confirmed", label: "Confirmed" },
-  { value: "unclear", label: "Unclear" },
+  { value: "unclear", label: "Needs clarification" },
   { value: "missing", label: "Missing" },
 ];
 
@@ -68,14 +68,16 @@ export function PointList({
   const [newStatus, setNewStatus] = useState<StatusType>("confirmed");
   const [newStatement, setNewStatement] = useState("");
 
-  const { counts, grouped } = useMemo(() => {
+  const { counts, grouped, conflictPoints } = useMemo(() => {
     const groups: Record<StatusType, PointType[]> = {
       confirmed: [],
       unclear: [],
       missing: [],
     };
+    const conflicts: PointType[] = [];
     for (const p of points) {
       groups[p.status].push(p);
+      if (p.conflict) conflicts.push(p);
     }
 
     return {
@@ -83,9 +85,11 @@ export function PointList({
         all: points.length,
         confirmed: groups.confirmed.length,
         unclear: groups.unclear.length,
+        conflict: conflicts.length,
         missing: groups.missing.length,
       },
       grouped: groups,
+      conflictPoints: conflicts,
     };
   }, [points]);
 
@@ -104,7 +108,10 @@ export function PointList({
     count: number;
   }> = [
     { id: "confirmed", label: "Confirmed", count: counts.confirmed },
-    { id: "unclear", label: "Unclear", count: counts.unclear },
+    { id: "unclear", label: "Needs clarification", count: counts.unclear },
+    ...(counts.conflict > 0
+      ? [{ id: "conflict" as const, label: "Conflict detected", count: counts.conflict }]
+      : []),
     { id: "missing", label: "Missing", count: counts.missing },
     { id: "all", label: "All", count: counts.all },
   ];
@@ -112,7 +119,9 @@ export function PointList({
   const visibleColumns =
     statusFilter === "all"
       ? COLUMNS
-      : COLUMNS.filter((c) => c.status === statusFilter);
+      : statusFilter === "conflict"
+        ? [{ status: "unclear" as const, heading: "Conflict detected", accent: "text-rose-300" }]
+        : COLUMNS.filter((c) => c.status === statusFilter);
 
   return (
     <div className="space-y-4">
@@ -231,7 +240,7 @@ export function PointList({
         }
       >
         {visibleColumns.map(({ status, heading, accent }) => {
-          const list = grouped[status];
+          const list = statusFilter === "conflict" ? conflictPoints : grouped[status];
           return (
             <section
               key={status}

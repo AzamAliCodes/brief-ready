@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Pencil, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Pencil, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import {
   CATEGORIES,
@@ -17,7 +17,7 @@ const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: StatusType; label: string }> = [
   { value: "confirmed", label: "Confirmed" },
-  { value: "unclear", label: "Unclear" },
+  { value: "unclear", label: "Needs clarification" },
   { value: "missing", label: "Missing" },
 ];
 
@@ -154,6 +154,12 @@ export function PointCard({
                 <span className="text-[11px] font-medium text-ink-muted">
                   {label}
                 </span>
+                {point.conflict && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2 py-0.5 text-[10.5px] font-medium text-rose-200">
+                    <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
+                    Conflict detected
+                  </span>
+                )}
                 {point.edited && (
                   <span className="text-[11px] font-medium text-ink">
                     Edited
